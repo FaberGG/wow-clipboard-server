@@ -1,0 +1,22 @@
+# Normaliza los finales de línea a LF en el repositorio y en la copia de trabajo,
+# también en Windows. Evita diferencias espurias y scripts rotos en contenedores Linux.
+* text=auto eol=lf
+
+# Scripts de Windows: CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binarios: sin conversión ni diff de texto.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+
+# Código generado: se oculta en los diffs de GitHub.
+internal/store/db/*.go linguist-generated=true
+internal/store/db/doc.go linguist-generated=false
