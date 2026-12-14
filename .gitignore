@@ -1,0 +1,20 @@
+# Secretos
+.env
+*.pem
+*.key
+fcm-credentials*.json
+
+# Builds
+/bin/
+/dist/
+*.exe
+
+# Tests
+coverage.out
+*.test
+
+# Editores y sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

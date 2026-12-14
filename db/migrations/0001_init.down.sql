@@ -1,0 +1,6 @@
+DROP TABLE IF EXISTS clips;
+DROP TABLE IF EXISTS pairing_sessions;
+DROP TABLE IF EXISTS email_codes;
+DROP TABLE IF EXISTS refresh_tokens;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS accounts;

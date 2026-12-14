@@ -1,0 +1,77 @@
+# Entorno local y base del despliegue autoalojado.
+#   Desarrollo:  docker compose -f deploy/docker-compose.yml up -d postgres migrate
+#   Todo:        docker compose -f deploy/docker-compose.yml up -d --build
+#   Producción:  docker compose -f deploy/docker-compose.yml --profile prod up -d --build
+#
+# Las imágenes cifradas se guardan en Cloudflare R2 (servicio externo, API S3):
+# no hay contenedor de almacenamiento de objetos. Credenciales en .env (WOW_R2_*).
+
+name: wow-clipboard
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wow-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-wow_clipboard}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Desde PostgreSQL 18 la imagen guarda los datos bajo /var/lib/postgresql.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    volumes:
+      - ../db/migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=postgres://${POSTGRES_USER:-wow}:${POSTGRES_PASSWORD:-wow-dev-only}@postgres:5432/${POSTGRES_DB:-wow_clipboard}?sslmode=disable
+      - up
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  server:
+    build:
+      context: ..
+      args:
+        VERSION: ${WOW_VERSION:-dev}
+    environment:
+      WOW_ENV: ${WOW_ENV:-development}
+      WOW_ADDR: ":8080"
+      WOW_LOG_LEVEL: ${WOW_LOG_LEVEL:-info}
+      WOW_DATABASE_URL: postgres://${POSTGRES_USER:-wow}:${POSTGRES_PASSWORD:-wow-dev-only}@postgres:5432/${POSTGRES_DB:-wow_clipboard}?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["prod"]
+    environment:
+      # Definir WOW_DOMAIN en .env para producción; "localhost" usa un certificado interno.
+      WOW_DOMAIN: ${WOW_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - server
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

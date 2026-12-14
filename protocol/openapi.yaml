@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Wow Clipboard API
+  version: 0.1.0-draft
+  description: >
+    BORRADOR. Solo están definidas las rutas implementadas; el resto de endpoints
+    se describe en protocol.md y se irán añadiendo aquí al implementarse.
+paths:
+  /healthz:
+    get:
+      summary: El proceso responde
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string }
+  /readyz:
+    get:
+      summary: El proceso puede atender tráfico (la base de datos responde)
+      responses:
+        "200":
+          description: Listo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ready }
+        "503":
+          description: Base de datos no disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: unavailable }

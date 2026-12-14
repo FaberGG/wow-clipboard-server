@@ -1,0 +1,23 @@
+{$WOW_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# No registrar IPs de clientes en logs persistentes (RNF-06).
+	log {
+		output stdout
+		format filter {
+			request>remote_ip delete
+			request>client_ip delete
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+		}
+	}
+
+	reverse_proxy server:8080
+}
