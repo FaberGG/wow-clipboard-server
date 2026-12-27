@@ -1,0 +1,33 @@
+{
+  "operation": "envelope-aad",
+  "protocol_version": 1,
+  "description": "Datos asociados (AAD) con los que se cifra el payload de un clip: CBOR determinista de {v, clip_id, device_id, account_id, has_blob}. UUIDs en hexadecimal.",
+  "vectors": [
+    {
+      "name": "clip de texto sin blob",
+      "input": {
+        "account_id": "01936b2c00007000800000000000a001",
+        "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+        "device_id": "01936b2d111172228333444455556666",
+        "has_blob": false,
+        "v": 1
+      },
+      "output": {
+        "aad_hex": "a561760167636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a6163636f756e745f69645001936b2c00007000800000000000a001"
+      }
+    },
+    {
+      "name": "clip de imagen con blob",
+      "input": {
+        "account_id": "01936b2c00007000800000000000a001",
+        "clip_id": "01936b2e8a107b2d9e3f4a5b6c7d8e02",
+        "device_id": "01936b2daaaa7bbb8cccddddeeeeffff",
+        "has_blob": true,
+        "v": 1
+      },
+      "output": {
+        "aad_hex": "a561760167636c69705f69645001936b2e8a107b2d9e3f4a5b6c7d8e02686861735f626c6f62f5696465766963655f69645001936b2daaaa7bbb8cccddddeeeeffff6a6163636f756e745f69645001936b2c00007000800000000000a001"
+      }
+    }
+  ]
+}

@@ -1,0 +1,382 @@
+{
+  "operation": "cbor-messages",
+  "protocol_version": 1,
+  "description": "Mensajes WebSocket del protocolo v1 en CBOR determinista (RFC 8949 §4.2.1). Positivos: decode(cbor_hex) == message y encode(message) == cbor_hex. Negativos: decodificar cbor_hex debe fallar con expect_error; from=client indica que lo recibe el servidor desde un cliente. Campos binarios (UUID, wrapped_ck, payload) en hexadecimal; created_at y expires_at en ms Unix.",
+  "vectors": [
+    {
+      "name": "hello sin historial",
+      "input": {
+        "message": {
+          "cursor": 0,
+          "t": "hello"
+        }
+      },
+      "output": {
+        "cbor_hex": "a261746568656c6c6f66637572736f7200"
+      }
+    },
+    {
+      "name": "hello con cursor",
+      "input": {
+        "message": {
+          "cursor": 42,
+          "t": "hello"
+        }
+      },
+      "output": {
+        "cbor_hex": "a261746568656c6c6f66637572736f72182a"
+      }
+    },
+    {
+      "name": "clip.put de texto con caducidad",
+      "input": {
+        "message": {
+          "envelope": {
+            "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+            "created_at": 1765000000000,
+            "device_id": "01936b2d111172228333444455556666",
+            "expires_at": 1767592000000,
+            "has_blob": false,
+            "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "size_bucket": 256,
+            "v": 1,
+            "wrapped_ck": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f5051525354555657"
+          },
+          "id": 1,
+          "t": "clip.put"
+        }
+      },
+      "output": {
+        "cbor_hex": "a3617468636c69702e7075746269640168656e76656c6f7065a961760167636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5848101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253545556576b73697a655f6275636b6574190100"
+      }
+    },
+    {
+      "name": "clip.put de imagen con blob y sin caducidad",
+      "input": {
+        "message": {
+          "envelope": {
+            "clip_id": "01936b2e8a107b2d9e3f4a5b6c7d8e02",
+            "created_at": 1765000001500,
+            "device_id": "01936b2daaaa7bbb8cccddddeeeeffff",
+            "expires_at": null,
+            "has_blob": true,
+            "payload": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687",
+            "size_bucket": 32768,
+            "v": 1,
+            "wrapped_ck": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687"
+          },
+          "id": 2,
+          "t": "clip.put"
+        }
+      },
+      "output": {
+        "cbor_hex": "a3617468636c69702e7075746269640268656e76656c6f7065a961760167636c69705f69645001936b2e8a107b2d9e3f4a5b6c7d8e02677061796c6f61645868202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687686861735f626c6f62f5696465766963655f69645001936b2daaaa7bbb8cccddddeeeeffff6a637265617465645f61741b0000019af232b7dc6a657870697265735f6174f66a777261707065645f636b5848404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283848586876b73697a655f6275636b6574198000"
+      }
+    },
+    {
+      "name": "clip.delete",
+      "input": {
+        "message": {
+          "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+          "id": 3,
+          "t": "clip.delete"
+        }
+      },
+      "output": {
+        "cbor_hex": "a361746b636c69702e64656c6574656269640367636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01"
+      }
+    },
+    {
+      "name": "clip.pin",
+      "input": {
+        "message": {
+          "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+          "id": 4,
+          "pinned": true,
+          "t": "clip.pin"
+        }
+      },
+      "output": {
+        "cbor_hex": "a4617468636c69702e70696e626964046670696e6e6564f567636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01"
+      }
+    },
+    {
+      "name": "ack",
+      "input": {
+        "message": {
+          "id": 1,
+          "seq": 43,
+          "t": "ack"
+        }
+      },
+      "output": {
+        "cbor_hex": "a361746361636b6269640163736571182b"
+      }
+    },
+    {
+      "name": "event clip.created",
+      "input": {
+        "message": {
+          "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+          "envelope": {
+            "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+            "created_at": 1765000000000,
+            "device_id": "01936b2d111172228333444455556666",
+            "expires_at": 1767592000000,
+            "has_blob": false,
+            "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+            "size_bucket": 256,
+            "v": 1,
+            "wrapped_ck": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f5051525354555657"
+          },
+          "kind": "clip.created",
+          "seq": 43,
+          "t": "event"
+        }
+      },
+      "output": {
+        "cbor_hex": "a56174656576656e7463736571182b646b696e646c636c69702e6372656174656467636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d0168656e76656c6f7065a961760167636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5848101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253545556576b73697a655f6275636b6574190100"
+      }
+    },
+    {
+      "name": "event clip.deleted",
+      "input": {
+        "message": {
+          "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+          "kind": "clip.deleted",
+          "seq": 44,
+          "t": "event"
+        }
+      },
+      "output": {
+        "cbor_hex": "a46174656576656e7463736571182c646b696e646c636c69702e64656c6574656467636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01"
+      }
+    },
+    {
+      "name": "event clip.pinned",
+      "input": {
+        "message": {
+          "clip_id": "01936b2e8a107b2d9e3f4a5b6c7d8e02",
+          "kind": "clip.pinned",
+          "pinned": false,
+          "seq": 45,
+          "t": "event"
+        }
+      },
+      "output": {
+        "cbor_hex": "a56174656576656e7463736571182d646b696e646b636c69702e70696e6e65646670696e6e6564f467636c69705f69645001936b2e8a107b2d9e3f4a5b6c7d8e02"
+      }
+    },
+    {
+      "name": "event device.revoked",
+      "input": {
+        "message": {
+          "device_id": "01936b2daaaa7bbb8cccddddeeeeffff",
+          "kind": "device.revoked",
+          "seq": 46,
+          "t": "event"
+        }
+      },
+      "output": {
+        "cbor_hex": "a46174656576656e7463736571182e646b696e646e6465766963652e7265766f6b6564696465766963655f69645001936b2daaaa7bbb8cccddddeeeeffff"
+      }
+    },
+    {
+      "name": "sync con dos eventos y más lotes",
+      "input": {
+        "message": {
+          "cursor": 47,
+          "events": [
+            {
+              "clip_id": "01936b2e8a107b2d9e3f4a5b6c7d8e02",
+              "envelope": {
+                "clip_id": "01936b2e8a107b2d9e3f4a5b6c7d8e02",
+                "created_at": 1765000001500,
+                "device_id": "01936b2daaaa7bbb8cccddddeeeeffff",
+                "expires_at": null,
+                "has_blob": true,
+                "payload": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687",
+                "size_bucket": 32768,
+                "v": 1,
+                "wrapped_ck": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687"
+              },
+              "kind": "clip.created",
+              "seq": 43
+            },
+            {
+              "clip_id": "01936b2e7c007a3c8d4e5f6a7b8c9d01",
+              "kind": "clip.deleted",
+              "seq": 47
+            }
+          ],
+          "more": true,
+          "t": "sync"
+        }
+      },
+      "output": {
+        "cbor_hex": "a461746473796e63646d6f7265f566637572736f72182f666576656e747382a463736571182b646b696e646c636c69702e6372656174656467636c69705f69645001936b2e8a107b2d9e3f4a5b6c7d8e0268656e76656c6f7065a961760167636c69705f69645001936b2e8a107b2d9e3f4a5b6c7d8e02677061796c6f61645868202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828384858687686861735f626c6f62f5696465766963655f69645001936b2daaaa7bbb8cccddddeeeeffff6a637265617465645f61741b0000019af232b7dc6a657870697265735f6174f66a777261707065645f636b5848404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283848586876b73697a655f6275636b6574198000a363736571182f646b696e646c636c69702e64656c6574656467636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01"
+      }
+    },
+    {
+      "name": "sync vacío",
+      "input": {
+        "message": {
+          "cursor": 47,
+          "events": [],
+          "more": false,
+          "t": "sync"
+        }
+      },
+      "output": {
+        "cbor_hex": "a461746473796e63646d6f7265f466637572736f72182f666576656e747380"
+      }
+    },
+    {
+      "name": "error de una petición",
+      "input": {
+        "message": {
+          "code": "quota_exceeded",
+          "id": 2,
+          "message": "cuota agotada",
+          "t": "error"
+        }
+      },
+      "output": {
+        "cbor_hex": "a46174656572726f726269640264636f64656e71756f74615f6578636565646564676d6573736167656d63756f74612061676f74616461"
+      }
+    },
+    {
+      "name": "error de conexión",
+      "input": {
+        "message": {
+          "code": "unauthorized",
+          "message": "sesión caducada",
+          "t": "error"
+        }
+      },
+      "output": {
+        "cbor_hex": "a36174656572726f7264636f64656c756e617574686f72697a6564676d6573736167657073657369c3b36e206361647563616461"
+      }
+    },
+    {
+      "name": "no es un mapa CBOR",
+      "input": {
+        "cbor_hex": "01",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "CBOR truncado",
+      "input": {
+        "cbor_hex": "a261746568656c6c6f66637572736f72",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "datos sobrantes tras el mensaje",
+      "input": {
+        "cbor_hex": "a261746568656c6c6f66637572736f720100",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "clave duplicada",
+      "input": {
+        "cbor_hex": "a261746568656c6c6f6174656568656c6c6f",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "longitud indefinida",
+      "input": {
+        "cbor_hex": "bf61746568656c6c6fff",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "etiqueta CBOR",
+      "input": {
+        "cbor_hex": "c1a261746568656c6c6f66637572736f7201",
+        "from": "any"
+      },
+      "expect_error": "malformed"
+    },
+    {
+      "name": "sin campo t",
+      "input": {
+        "cbor_hex": "a166637572736f7201",
+        "from": "any"
+      },
+      "expect_error": "unknown_type"
+    },
+    {
+      "name": "tipo desconocido",
+      "input": {
+        "cbor_hex": "a1617469636c69702e6d6f7665",
+        "from": "any"
+      },
+      "expect_error": "unknown_type"
+    },
+    {
+      "name": "tipo de servidor enviado por el cliente",
+      "input": {
+        "cbor_hex": "a361746361636b626964016373657101",
+        "from": "client"
+      },
+      "expect_error": "unexpected_type"
+    },
+    {
+      "name": "cursor negativo",
+      "input": {
+        "cbor_hex": "a261746568656c6c6f66637572736f7220",
+        "from": "any"
+      },
+      "expect_error": "invalid_field"
+    },
+    {
+      "name": "clip_id de 15 bytes",
+      "input": {
+        "cbor_hex": "a361746b636c69702e64656c6574656269640167636c69705f69644f01936b2e7c007a3c8d4e5f6a7b8c9d",
+        "from": "any"
+      },
+      "expect_error": "invalid_field"
+    },
+    {
+      "name": "clip_id no es UUIDv7",
+      "input": {
+        "cbor_hex": "a3617468636c69702e7075746269640168656e76656c6f7065a961760167636c69705f6964504f1c2e3d5a6b4c7d8e9f0a1b2c3d4e5f677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5848101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253545556576b73697a655f6275636b6574190100",
+        "from": "any"
+      },
+      "expect_error": "invalid_field"
+    },
+    {
+      "name": "wrapped_ck de 71 bytes",
+      "input": {
+        "cbor_hex": "a3617468636c69702e7075746269640168656e76656c6f7065a961760167636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5847101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455566b73697a655f6275636b6574190100",
+        "from": "any"
+      },
+      "expect_error": "invalid_field"
+    },
+    {
+      "name": "clip.put sin id",
+      "input": {
+        "cbor_hex": "a3617468636c69702e7075746269640068656e76656c6f7065a961760167636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5848101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253545556576b73697a655f6275636b6574190100",
+        "from": "any"
+      },
+      "expect_error": "invalid_field"
+    },
+    {
+      "name": "versión de sobre no soportada",
+      "input": {
+        "cbor_hex": "a3617468636c69702e7075746269640168656e76656c6f7065a961760267636c69705f69645001936b2e7c007a3c8d4e5f6a7b8c9d01677061796c6f61645840a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf686861735f626c6f62f4696465766963655f69645001936b2d1111722283334444555566666a637265617465645f61741b0000019af232b2006a657870697265735f61741b0000019b8cb17a006a777261707065645f636b5848101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253545556576b73697a655f6275636b6574190100",
+        "from": "any"
+      },
+      "expect_error": "unsupported_version"
+    }
+  ]
+}

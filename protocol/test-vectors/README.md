@@ -30,4 +30,24 @@ Reglas:
 - Incluir también vectores negativos (`"expect_error": "…"`): AAD alterada, etiqueta
   corrupta, versión desconocida.
 
-Estado: vacío. Se generarán en la Fase 0 junto con la librería de cripto del cliente.
+## Estado
+
+| Archivo | Contenido | Generado por |
+| --- | --- | --- |
+| `cbor-messages.json` | 15 mensajes WebSocket válidos y 15 frames que deben rechazarse | `internal/protocol` (Go) |
+| `envelope-aad.json` | AAD del payload para un clip de texto y uno de imagen | `internal/protocol` (Go) |
+| `argon2id.json`, `wrap-key.json`, `clip-envelope.json`, `secretstream.json` | Operaciones criptográficas | Pendiente: librería de cripto de la web |
+
+Los vectores de CBOR se han contrastado con una implementación independiente
+(`cbor2` de Python, modo canónico): decodifica cada frame al mismo mensaje y lo
+recodifica en los mismos bytes.
+
+Para regenerarlos tras un cambio del protocolo (revisar el diff antes del commit):
+
+```sh
+go test ./internal/protocol -run TestVectors -update
+```
+
+Los vectores negativos con `"from": "client"` simulan un frame recibido por el
+servidor desde un cliente. El límite de 64 KiB por frame no tiene vector (ocuparía
+128 KiB de hex): cada implementación debe probarlo aparte.
