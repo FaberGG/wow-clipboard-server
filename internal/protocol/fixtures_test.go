@@ -34,11 +34,11 @@ func envelopeText() Envelope {
 		ClipID:     fxClipID,
 		DeviceID:   fxDeviceID,
 		CreatedAt:  fxCreatedAt,
-		SizeBucket: 256,
+		SizeBucket: MinPaddedSize,
 		HasBlob:    false,
 		ExpiresAt:  ptr(fxExpiresAt),
 		WrappedCK:  pattern(WrappedKeySize, 0x10),
-		Payload:    pattern(CiphertextOverhead+24, 0xa0),
+		Payload:    pattern(MinPaddedSize+CiphertextOverhead, 0xa0),
 	}
 }
 
@@ -49,10 +49,10 @@ func envelopeImage() Envelope {
 		ClipID:     fxClipID2,
 		DeviceID:   fxDeviceID2,
 		CreatedAt:  fxCreatedAt + 1500,
-		SizeBucket: 32768,
+		SizeBucket: 2 << 20, // original de 2 MiB en R2
 		HasBlob:    true,
 		ExpiresAt:  nil,
 		WrappedCK:  pattern(WrappedKeySize, 0x40),
-		Payload:    pattern(CiphertextOverhead+64, 0x20),
+		Payload:    pattern(1024+CiphertextOverhead, 0x20), // metadatos y miniatura
 	}
 }

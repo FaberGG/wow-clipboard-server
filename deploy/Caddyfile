@@ -16,6 +16,10 @@
 			request>client_ip delete
 			request>headers>Authorization delete
 			request>headers>Cookie delete
+			# El ticket del WebSocket viaja en la URL (protocol.md §4.1).
+			request>uri query {
+				delete ticket
+			}
 		}
 	}
 

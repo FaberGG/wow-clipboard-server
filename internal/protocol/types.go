@@ -25,10 +25,13 @@ const (
 const (
 	// MaxFrameSize es el tamaño máximo de un frame WebSocket, en ambos sentidos.
 	MaxFrameSize = 64 * 1024
-	// MaxInlinePayload es el tamaño máximo de payload dentro del sobre. Si el
-	// contenido cifrado no cabe, el original va como blob (has_blob) y payload
-	// lleva solo metadatos y, si procede, la miniatura o un extracto.
-	MaxInlinePayload = 60 * 1024
+	// MaxInlinePadded es la mayor cubeta de padding que cabe dentro del sobre
+	// (58 KiB). Si el contenido no cabe, el original va como blob (has_blob) y
+	// payload lleva solo metadatos y, si procede, la miniatura o un extracto.
+	MaxInlinePadded = 59392
+	// MaxInlinePayload es el tamaño máximo de payload: la mayor cubeta más el
+	// overhead del cifrado. Deja margen para la cabecera dentro de un frame.
+	MaxInlinePayload = MaxInlinePadded + CiphertextOverhead
 	// MaxTextBytes es el tamaño máximo de un texto descifrado.
 	MaxTextBytes = 1 << 20
 	// MaxImageBytes es el tamaño máximo de una imagen original.
@@ -81,10 +84,10 @@ const (
 // servidor; WrappedCK y Payload son opacos (cifrados en el cliente).
 type Envelope struct {
 	V          uint      `cbor:"v"`
-	ClipID     uuid.UUID `cbor:"clip_id"`    // UUIDv7 generado en el cliente
-	DeviceID   uuid.UUID `cbor:"device_id"`  // dispositivo que creó el clip
-	CreatedAt  int64     `cbor:"created_at"` // milisegundos Unix
-	SizeBucket uint32    `cbor:"size_bucket"`
+	ClipID     uuid.UUID `cbor:"clip_id"`     // UUIDv7 generado en el cliente
+	DeviceID   uuid.UUID `cbor:"device_id"`   // dispositivo que creó el clip
+	CreatedAt  int64     `cbor:"created_at"`  // milisegundos Unix
+	SizeBucket uint32    `cbor:"size_bucket"` // tamaño con padding del contenido (inline o blob)
 	HasBlob    bool      `cbor:"has_blob"`
 	ExpiresAt  *int64    `cbor:"expires_at"` // milisegundos Unix; nil = nunca (se codifica null)
 	WrappedCK  []byte    `cbor:"wrapped_ck"` // XChaCha20-Poly1305(AK, CK)

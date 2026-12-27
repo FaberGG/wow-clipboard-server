@@ -38,7 +38,7 @@ de 16 bytes. Campos:
 | `clip_id` | bytes(16) | sí | UUIDv7 generado por el cliente |
 | `device_id` | bytes(16) | sí | Dispositivo que creó el clip |
 | `created_at` | int (ms Unix) | sí | Hora de creación según el cliente |
-| `size_bucket` | uint | sí | Tamaño redondeado al alza (padding) |
+| `size_bucket` | uint | sí | Tamaño del contenido con padding (§3.1): el del `payload` sin cifrado o, si `has_blob`, el del blob |
 | `has_blob` | bool | sí | Hay una imagen original en almacenamiento de objetos |
 | `expires_at` | int (ms Unix) \| null | sí | Caducidad; `null` = nunca |
 | `wrapped_ck` | bytes | **opaco** | `XChaCha20-Poly1305(AK, CK)`, nonce incluido |
@@ -49,7 +49,8 @@ Datos asociados (AAD) del cifrado de `payload`: la codificación CBOR canónica 
 de esos campos, el descifrado falla.
 
 Contenido descifrado de `payload` (CBOR): `{type: "text"|"image", mime, name?,
-width?, height?, thumb?: bytes, text?: string}`, comprimido con zstd si reduce tamaño.
+width?, height?, thumb?: bytes, text?: string}`. Orden al cifrar: CBOR → zstd (si
+reduce tamaño) → padding (§3.1) → XChaCha20-Poly1305.
 
 Reglas de forma que valida el servidor (sin descifrar nada):
 
@@ -57,17 +58,38 @@ Reglas de forma que valida el servidor (sin descifrar nada):
 - `clip_id` es un UUIDv7; `device_id` no es nulo.
 - `created_at` > 0; `expires_at`, si no es `null`, es posterior a `created_at`.
 - `wrapped_ck` mide exactamente 72 bytes (nonce 24 + clave 32 + etiqueta 16).
-- `payload` mide entre 41 y 61 440 bytes (60 KiB).
+- `len(payload) − 40` es una cubeta válida (§3.1) y `len(payload)` ≤ 59 432 bytes.
+- Sin blob, `size_bucket` = `len(payload) − 40`. Con blob, `size_bucket` es una cubeta
+  válida ≤ 10 747 904 (la de una imagen de 10 MB).
 
-**Contenido grande:** si el `payload` cifrado no cabe en 60 KiB (textos largos o
-imágenes), el contenido completo se sube como blob a R2 (`has_blob = true`) y el
-`payload` lleva solo los metadatos y una miniatura o un extracto. Así cada sobre cabe
-en un frame WebSocket de 64 KiB y el receptor descarga el original solo si lo abre.
+**Contenido grande:** si el contenido con padding supera 59 392 bytes (58 KiB), se
+sube completo como blob a R2 (`has_blob = true`) y el `payload` lleva solo los
+metadatos y una miniatura o un extracto. Así cada sobre cabe en un frame WebSocket de
+64 KiB y el receptor descarga el original solo si lo abre.
+
+### 3.1 Padding
+
+Para que el servidor no conozca el tamaño real de un clip, el cliente rellena el
+contenido (ya comprimido) hasta una **cubeta** antes de cifrarlo. Lo mismo vale para
+los blobs, antes de partirlos en trozos de `secretstream`.
+
+- Cubeta para un contenido de `n` bytes: `max(256, padme(n + 1))`. El `+1` reserva
+  el byte del marcador.
+- `padme(L)` (Nikitin et al., *PURBs*, 2019): con `E = ⌊log2 L⌋` y
+  `S = ⌊log2 E⌋ + 1`, redondea `L` al alza a un múltiplo de `2^(E − S)`.
+- Relleno ISO/IEC 7816-4: un byte `0x80` y ceros hasta la cubeta. Es `sodium_pad` /
+  `sodium_unpad` de libsodium con tamaño de bloque igual a la cubeta.
+- Una cubeta `b` es válida si `b ≥ 256` y `padme(b) = b`.
+
+Por qué así: los textos cortos (códigos, contraseñas) caen todos en la cubeta de
+256 bytes y son indistinguibles. Por encima, el relleno añade como máximo un 12 %
+(≈ 2,5 % en una imagen de 10 MB), mientras que con potencias de 2 podría duplicar el
+tráfico. Vectores: `test-vectors/padding.json`.
 
 ## 4. API HTTP
 
 Base: `/v1`. Cuerpos en JSON salvo indicación; los campos binarios en base64url.
-Autenticación: `Authorization: Bearer <access_token>` (vida ≤ 15 min).
+Autenticación: `Authorization: Bearer <access_token>` (§4.1).
 
 | Método y ruta | Auth | Descripción | RF |
 | --- | --- | --- | --- |
@@ -81,16 +103,62 @@ Autenticación: `Authorization: Bearer <access_token>` (vida ≤ 15 min).
 | `POST /v1/auth/recover/finish` | — | Código + nueva auth_key + nuevos wraps | RF-04 |
 | `GET /v1/devices` | sí | Lista dispositivos | RF-07 |
 | `DELETE /v1/devices/{id}` | sí | Revoca un dispositivo | RF-07 |
-| `POST /v1/pairing` | — | El dispositivo nuevo abre una sesión de emparejamiento | RF-06 |
-| `POST /v1/pairing/{id}/approve` | sí | El dispositivo autorizado entrega la AK cifrada | RF-06 |
-| `GET /v1/pairing/{id}` | — | El dispositivo nuevo recoge la AK cifrada | RF-06 |
+| `POST /v1/pairing` | — | El dispositivo nuevo abre una sesión de emparejamiento (§4.2) | RF-06 |
+| `GET /v1/pairing/{id}/request` | sí | El dispositivo autorizado ve nombre, plataforma y claves públicas del nuevo | RF-06 |
+| `POST /v1/pairing/{id}/approve` | sí | El dispositivo autorizado entrega la AK sellada | RF-06 |
+| `GET /v1/pairing/{id}` | poll_token | El dispositivo nuevo consulta el estado y recoge la AK sellada y sus tokens | RF-06 |
 | `POST /v1/blobs/upload-url` | sí | URL firmada de Cloudflare R2 para subir un blob cifrado (PUT directo del cliente) | RF-11 |
 | `GET /v1/blobs/{clip_id}/download-url` | sí | URL firmada para descargar | RF-34 |
-| `GET /v1/ws` | sí | Upgrade a WebSocket | RF-30 |
+| `POST /v1/ws/ticket` | sí | Ticket de un solo uso para abrir el WebSocket (§4.1) | RF-30 |
+| `GET /v1/ws?ticket=…` | ticket | Upgrade a WebSocket | RF-30 |
 | `GET /healthz`, `GET /readyz` | — | Salud del proceso y de la BD | — |
 
 Errores: `{"error": {"code": "<snake_case>", "message": "<texto>"}}` con el estado HTTP
 adecuado. El login fallido devuelve siempre `invalid_credentials`, exista o no el email.
+
+### 4.1 Tokens y sesiones
+
+| Token | Formato | Vida | Guardado en servidor |
+| --- | --- | --- | --- |
+| Access token | PASETO `v4.public` (Ed25519) | 15 min | No (se verifica la firma) |
+| Refresh token | `wcr_` + 32 bytes aleatorios en base64url | 60 días sin uso; rota en cada uso | `SHA-256` del token, por familia |
+| Ticket de WebSocket | 32 bytes aleatorios en base64url | 30 s, un solo uso | `SHA-256`, en memoria |
+
+- Claims del access token: `sub` (account_id), `did` (device_id), `iat`, `exp`, `jti`.
+  Pie: `{"kid": "<id de clave>"}` para rotar la clave de firma. Los clientes lo tratan
+  como opaco y no lo decodifican.
+- PASETO en lugar de JWT: un solo algoritmo por versión, sin cabecera `alg` que
+  negociar, así que no hay ataques de confusión de algoritmo.
+- Reutilizar un refresh token ya rotado revoca toda su familia (todas las sesiones de
+  ese dispositivo) y obliga a volver a iniciar sesión.
+- El navegador no puede enviar `Authorization` al abrir un WebSocket. Por eso el
+  cliente pide un ticket con su access token y lo pasa en la URL. Al ser de un solo
+  uso y durar 30 s, que quede en un log no sirve de nada; aun así, Caddy no registra
+  la query string.
+
+### 4.2 Emparejamiento por QR
+
+1. El dispositivo nuevo genera sus claves X25519/Ed25519 y llama a `POST /v1/pairing`
+   con `{name, platform, x25519_pub, ed25519_pub}`. Recibe `{session_id, poll_token,
+   expires_at}`: `session_id` es un UUIDv4 aleatorio y la sesión caduca a los 5 min.
+2. Muestra un QR con la URL `<origen>/pair#1.<base64url(session_id ‖ x25519_pub)>`
+   (48 bytes; base64url sin relleno). El fragmento (`#…`) no se envía al servidor, y al
+   escanearlo con la cámara del sistema se abre la app. Debajo muestra el código de
+   verificación.
+3. El dispositivo autorizado escanea el QR, llama a `GET /v1/pairing/{id}/request` y
+   comprueba que la `x25519_pub` que guarda el servidor es la del QR (si no, aborta).
+   Muestra el nombre del dispositivo y el mismo código de verificación.
+4. Si los códigos coinciden, el usuario aprueba: `POST /v1/pairing/{id}/approve` con
+   `sealed_ak = crypto_box_seal(AK, x25519_pub)`.
+5. El dispositivo nuevo, que consulta `GET /v1/pairing/{id}` con
+   `Authorization: Pairing <poll_token>`, recibe `sealed_ak` y sus tokens. La sesión se
+   consume en esa lectura.
+
+Código de verificación: `BLAKE2b-256("wowclip-pair-v1" ‖ session_id ‖ x25519_pub)`
+(`crypto_generichash` de 32 bytes, sin clave); los 4 primeros bytes como entero
+big-endian, módulo 1 000 000, con 6 dígitos. Protege frente a escanear un QR que no
+es el de tu dispositivo. El `poll_token` no va en el QR, así que fotografiar la
+pantalla no basta para llevarse la AK. Vectores: `test-vectors/pairing.json`.
 
 ## 5. WebSocket
 
@@ -100,7 +168,8 @@ adecuado. El login fallido devuelve siempre `invalid_credentials`, exista o no e
   mientras la petición esté pendiente.
 - Heartbeat: el servidor envía ping cada 30 s; sin pong en 60 s, cierra.
 - Implementación de referencia: `internal/protocol` (Go). Vectores:
-  `test-vectors/cbor-messages.json` y `test-vectors/envelope-aad.json`.
+  `test-vectors/cbor-messages.json`, `envelope-aad.json`, `padding.json` y
+  `pairing.json`.
 
 | `t` | Dirección | Campos | Descripción |
 | --- | --- | --- | --- |
@@ -145,11 +214,14 @@ Códigos de aplicación en `error`: `unauthorized`, `not_found`, `quota_exceeded
 | Imagen por clip (original) | 10 MB |
 | Cuota por cuenta | 500 MB |
 | Frame WebSocket | 64 KiB |
-| `payload` dentro del sobre | 60 KiB (lo que no quepa va como blob) |
+| Contenido con padding dentro del sobre | 59 392 bytes (58 KiB); lo que no quepa va como blob |
+| Blob con padding | 10 747 904 bytes |
 | Eventos por mensaje `sync` | 256 |
 
 ## 7. Pendiente
 
-- [ ] Fijar tamaños de las cubetas de padding.
-- [ ] Formato exacto del QR de emparejamiento y del código de verificación corto.
-- [ ] Formato del access token (PASETO v4.public o JWT EdDSA).
+- [x] Cubetas de padding (§3.1).
+- [x] QR de emparejamiento y código de verificación (§4.2).
+- [x] Formato de los tokens (§4.1).
+- [ ] Vectores criptográficos (Argon2id, wraps, sobre completo, `secretstream`), que
+  genera la librería de cripto de la web.

@@ -1,0 +1,61 @@
+{
+  "operation": "pairing-qr",
+  "protocol_version": 1,
+  "description": "QR de emparejamiento: url = origin + \"/pair#\" + fragment, con fragment = \"1.\" + base64url sin relleno de (session_id || device_pub). code = BLAKE2b-256(\"wowclip-pair-v1\" || session_id || device_pub), primeros 4 bytes big-endian mod 1 000 000, 6 dígitos. Negativos: parsear fragment debe fallar.",
+  "vectors": [
+    {
+      "name": "QR con clave de patrón 0x70",
+      "input": {
+        "device_pub_hex": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+        "origin": "https://wowclip.example",
+        "session_id": "4f1c2e3d5a6b4c7d8e9f0a1b2c3d4e5f"
+      },
+      "output": {
+        "code": "289309",
+        "fragment": "1.TxwuPVprTH2OnwobLD1OX3BxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6P",
+        "url": "https://wowclip.example/pair#1.TxwuPVprTH2OnwobLD1OX3BxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6P"
+      }
+    },
+    {
+      "name": "QR con clave de patrón 0xe0",
+      "input": {
+        "device_pub_hex": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "origin": "https://wowclip.example",
+        "session_id": "9b2f6d1e3c4a4e8ba1c2d3e4f5a6b7c8"
+      },
+      "output": {
+        "code": "944956",
+        "fragment": "1.my9tHjxKTouhwtPk9aa3yODh4uPk5ebn6Onq6-zt7u_w8fLz9PX29_j5-vv8_f7_",
+        "url": "https://wowclip.example/pair#1.my9tHjxKTouhwtPk9aa3yODh4uPk5ebn6Onq6-zt7u_w8fLz9PX29_j5-vv8_f7_"
+      }
+    },
+    {
+      "name": "versión desconocida",
+      "input": {
+        "fragment": "2.TxwuPVprTH2OnwobLD1OX3BxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6P"
+      },
+      "expect_error": "invalid_qr"
+    },
+    {
+      "name": "longitud incorrecta",
+      "input": {
+        "fragment": "1.TxwuPVprTH2OnwobLD1OX3BxcnN0dXZ3eHl6e3"
+      },
+      "expect_error": "invalid_qr"
+    },
+    {
+      "name": "base64 con relleno",
+      "input": {
+        "fragment": "1.TxwuPVprTH2OnwobLD1OX3BxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6P=="
+      },
+      "expect_error": "invalid_qr"
+    },
+    {
+      "name": "session_id no es UUIDv4",
+      "input": {
+        "fragment": "1.AZNrLnwAejyNTl9qe4ydAXBxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6P"
+      },
+      "expect_error": "invalid_qr"
+    }
+  ]
+}

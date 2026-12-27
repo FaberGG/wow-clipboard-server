@@ -121,6 +121,7 @@ func TestFrameDemasiadoGrande(t *testing.T) {
 	// Un sync con muchos sobres supera el frame: Encode debe negarse.
 	env := envelopeText()
 	env.Payload = pattern(MaxInlinePayload, 0)
+	env.SizeBucket = MaxInlinePadded
 	events := make([]Event, 2)
 	for i := range events {
 		events[i] = Event{Seq: uint64(i + 1), Kind: KindClipCreated, ClipID: ptr(env.ClipID), Envelope: &env}
@@ -152,7 +153,10 @@ func TestValidacionDelSobre(t *testing.T) {
 		{"clip_id v4", func(e *Envelope) { e.ClipID = fxV4ID }, CodeInvalidField},
 		{"device_id vacío", func(e *Envelope) { e.DeviceID = uuid.Nil }, CodeInvalidField},
 		{"created_at cero", func(e *Envelope) { e.CreatedAt = 0 }, CodeInvalidField},
-		{"size_bucket cero", func(e *Envelope) { e.SizeBucket = 0 }, CodeInvalidField},
+		{"size_bucket distinto del payload", func(e *Envelope) { e.SizeBucket = 512 }, CodeInvalidField},
+		{"payload fuera de cubeta", func(e *Envelope) { e.Payload = pattern(300+CiphertextOverhead, 0) }, CodeInvalidField},
+		{"blob con cubeta no válida", func(e *Envelope) { e.HasBlob, e.SizeBucket = true, 300 }, CodeInvalidField},
+		{"blob mayor que el máximo", func(e *Envelope) { e.HasBlob, e.SizeBucket = true, 16<<20 }, CodeInvalidField},
 		{"caduca antes de crearse", func(e *Envelope) { e.ExpiresAt = ptr(e.CreatedAt) }, CodeInvalidField},
 		{"wrapped_ck corta", func(e *Envelope) { e.WrappedCK = e.WrappedCK[:WrappedKeySize-1] }, CodeInvalidField},
 		{"payload solo overhead", func(e *Envelope) { e.Payload = pattern(CiphertextOverhead, 0) }, CodeInvalidField},
@@ -168,9 +172,10 @@ func TestValidacionDelSobre(t *testing.T) {
 		})
 	}
 
-	env := envelopeText()
-	if err := env.Validate(); err != nil {
-		t.Fatalf("el sobre de referencia debería ser válido: %v", err)
+	for _, env := range []Envelope{envelopeText(), envelopeImage()} {
+		if err := env.Validate(); err != nil {
+			t.Fatalf("el sobre de referencia debería ser válido: %v", err)
+		}
 	}
 }
 

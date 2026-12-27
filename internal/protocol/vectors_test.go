@@ -12,7 +12,9 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -322,6 +324,163 @@ func checkAADVectors(t *testing.T, f vectorFile) {
 	}
 }
 
+// --- padding.json ---
+
+// isoPad rellena con ISO/IEC 7816-4 (sodium_pad): 0x80 y ceros hasta size.
+func isoPad(content []byte, size uint64) []byte {
+	out := make([]byte, size)
+	copy(out, content)
+	out[len(content)] = 0x80
+	return out
+}
+
+var paddingLengths = []int{0, 1, 5, 255, 256, 257, 1000, 4096, 59391, 59392, 1 << 20, MaxImageBytes}
+
+func buildPaddingVectors(t *testing.T) vectorFile {
+	t.Helper()
+	f := vectorFile{
+		Operation:       "padding",
+		ProtocolVersion: 1,
+		Description: "Cubetas de padding: padded_size = max(256, padme(content_len + 1)). " +
+			"fits_inline indica si cabe en el sobre (padded_size <= 59392); si no, va como blob. " +
+			"El relleno es ISO/IEC 7816-4 (sodium_pad): 0x80 y ceros. " +
+			"Vectores con padded_size solo en input comprueban si una cubeta es válida.",
+	}
+	for _, n := range paddingLengths {
+		b := PaddedSize(n)
+		f.Vectors = append(f.Vectors, vector{
+			Name:   fmt.Sprintf("contenido de %d bytes", n),
+			Input:  map[string]any{"content_len": n},
+			Output: map[string]any{"padded_size": b, "fits_inline": b <= MaxInlinePadded},
+		})
+	}
+	content := []byte("hola")
+	f.Vectors = append(f.Vectors, vector{
+		Name:   "relleno de \"hola\"",
+		Input:  map[string]any{"content_hex": hex.EncodeToString(content)},
+		Output: map[string]any{"padded_hex": hex.EncodeToString(isoPad(content, PaddedSize(len(content))))},
+	})
+	for _, b := range []uint64{256, 272, 1024, 59392, 10747904, 255, 300, 1008, 16 << 20} {
+		valid := IsPaddedSize(b)
+		f.Vectors = append(f.Vectors, vector{
+			Name:   fmt.Sprintf("cubeta %d", b),
+			Input:  map[string]any{"padded_size": b},
+			Output: map[string]any{"valid": valid},
+		})
+	}
+	return f
+}
+
+func checkPaddingVectors(t *testing.T, f vectorFile) {
+	t.Helper()
+	for _, v := range f.Vectors {
+		t.Run(v.Name, func(t *testing.T) {
+			switch {
+			case v.Input["content_len"] != nil:
+				n := int(v.Input["content_len"].(float64))
+				b := PaddedSize(n)
+				if want := uint64(v.Output["padded_size"].(float64)); b != want {
+					t.Fatalf("padded_size = %d, quiero %d", b, want)
+				}
+				if want := v.Output["fits_inline"].(bool); (b <= MaxInlinePadded) != want {
+					t.Fatalf("fits_inline distinto")
+				}
+			case v.Input["content_hex"] != nil:
+				content := mustHex(t, v.Input["content_hex"].(string))
+				got := hex.EncodeToString(isoPad(content, PaddedSize(len(content))))
+				if got != v.Output["padded_hex"].(string) {
+					t.Fatalf("padded_hex distinto")
+				}
+			default:
+				b := uint64(v.Input["padded_size"].(float64))
+				if IsPaddedSize(b) != v.Output["valid"].(bool) {
+					t.Fatalf("IsPaddedSize(%d) distinto", b)
+				}
+			}
+		})
+	}
+}
+
+// --- pairing.json ---
+
+const pairingOrigin = "https://wowclip.example"
+
+func buildPairingVectors(t *testing.T) vectorFile {
+	t.Helper()
+	f := vectorFile{
+		Operation:       "pairing-qr",
+		ProtocolVersion: 1,
+		Description: "QR de emparejamiento: url = origin + \"/pair#\" + fragment, con fragment = \"1.\" + base64url sin relleno de (session_id || device_pub). " +
+			"code = BLAKE2b-256(\"wowclip-pair-v1\" || session_id || device_pub), primeros 4 bytes big-endian mod 1 000 000, 6 dígitos. " +
+			"Negativos: parsear fragment debe fallar.",
+	}
+	second := PairingQR{SessionID: uuid.MustParse("9b2f6d1e-3c4a-4e8b-a1c2-d3e4f5a6b7c8")}
+	copy(second.DevicePub[:], pattern(KeySize, 0xe0))
+	for _, c := range []struct {
+		name string
+		q    PairingQR
+	}{
+		{"QR con clave de patrón 0x70", fxPairingQR()},
+		{"QR con clave de patrón 0xe0", second},
+	} {
+		f.Vectors = append(f.Vectors, vector{
+			Name: c.name,
+			Input: map[string]any{
+				"origin":         pairingOrigin,
+				"session_id":     hex.EncodeToString(c.q.SessionID[:]),
+				"device_pub_hex": hex.EncodeToString(c.q.DevicePub[:]),
+			},
+			Output: map[string]any{"fragment": c.q.Fragment(), "url": c.q.URL(pairingOrigin), "code": c.q.Code()},
+		})
+	}
+	v7 := fxPairingQR()
+	v7.SessionID = fxClipID
+	good := fxPairingQR().Fragment()
+	for _, n := range []struct{ name, fragment string }{
+		{"versión desconocida", "2" + good[1:]},
+		{"longitud incorrecta", good[:40]},
+		{"base64 con relleno", good + "=="},
+		{"session_id no es UUIDv4", v7.Fragment()},
+	} {
+		f.Vectors = append(f.Vectors, vector{
+			Name:        n.name,
+			Input:       map[string]any{"fragment": n.fragment},
+			ExpectError: "invalid_qr",
+		})
+	}
+	return f
+}
+
+func checkPairingVectors(t *testing.T, f vectorFile) {
+	t.Helper()
+	for _, v := range f.Vectors {
+		t.Run(v.Name, func(t *testing.T) {
+			if v.ExpectError != "" {
+				if _, err := ParsePairingFragment(v.Input["fragment"].(string)); !errors.Is(err, ErrPairingQR) {
+					t.Fatalf("err = %v", err)
+				}
+				return
+			}
+			q, err := ParsePairingFragment(v.Output["fragment"].(string))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hex.EncodeToString(q.SessionID[:]); got != v.Input["session_id"] {
+				t.Fatalf("session_id = %s", got)
+			}
+			if got := hex.EncodeToString(q.DevicePub[:]); got != v.Input["device_pub_hex"] {
+				t.Fatalf("device_pub = %s", got)
+			}
+			if got := q.URL(v.Input["origin"].(string)); got != v.Output["url"] {
+				t.Fatalf("url = %s", got)
+			}
+			if got := q.Code(); got != v.Output["code"] {
+				t.Fatalf("code = %s, quiero %s", got, v.Output["code"])
+			}
+		})
+	}
+}
+
 // --- lectura y escritura ---
 
 func TestVectors(t *testing.T) {
@@ -332,6 +491,8 @@ func TestVectors(t *testing.T) {
 	}{
 		{"cbor-messages.json", buildMessageVectors, checkMessageVectors},
 		{"envelope-aad.json", buildAADVectors, checkAADVectors},
+		{"padding.json", buildPaddingVectors, checkPaddingVectors},
+		{"pairing.json", buildPairingVectors, checkPairingVectors},
 	}
 	for _, file := range files {
 		t.Run(file.name, func(t *testing.T) {

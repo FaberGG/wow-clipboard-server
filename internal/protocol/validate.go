@@ -21,20 +21,25 @@ func (e *Envelope) Validate() error {
 	if e.CreatedAt <= 0 {
 		return invalid("envelope.created_at", "debe ser positivo")
 	}
-	if e.SizeBucket == 0 {
-		return invalid("envelope.size_bucket", "debe ser positivo")
-	}
 	if e.ExpiresAt != nil && *e.ExpiresAt <= e.CreatedAt {
 		return invalid("envelope.expires_at", "debe ser posterior a created_at")
 	}
 	if len(e.WrappedCK) != WrappedKeySize {
 		return invalid("envelope.wrapped_ck", "%d bytes, se esperaban %d", len(e.WrappedCK), WrappedKeySize)
 	}
-	if len(e.Payload) <= CiphertextOverhead {
-		return invalid("envelope.payload", "%d bytes, mínimo %d", len(e.Payload), CiphertextOverhead+1)
-	}
 	if len(e.Payload) > MaxInlinePayload {
 		return invalid("envelope.payload", "%d bytes, máximo %d: el contenido debe ir como blob", len(e.Payload), MaxInlinePayload)
+	}
+	padded := uint64(max(0, len(e.Payload)-CiphertextOverhead))
+	if !IsPaddedSize(padded) {
+		return invalid("envelope.payload", "%d bytes: el contenido cifrado debe medir una cubeta de padding", padded)
+	}
+	sb := uint64(e.SizeBucket)
+	switch {
+	case !e.HasBlob && sb != padded:
+		return invalid("envelope.size_bucket", "%d, debe ser %d (tamaño del payload sin cifrado)", sb, padded)
+	case e.HasBlob && (!IsPaddedSize(sb) || sb > MaxBlobPadded):
+		return invalid("envelope.size_bucket", "%d no es una cubeta de blob válida", sb)
 	}
 	return nil
 }

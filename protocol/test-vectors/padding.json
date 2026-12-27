@@ -1,0 +1,217 @@
+{
+  "operation": "padding",
+  "protocol_version": 1,
+  "description": "Cubetas de padding: padded_size = max(256, padme(content_len + 1)). fits_inline indica si cabe en el sobre (padded_size \u003c= 59392); si no, va como blob. El relleno es ISO/IEC 7816-4 (sodium_pad): 0x80 y ceros. Vectores con padded_size solo en input comprueban si una cubeta es válida.",
+  "vectors": [
+    {
+      "name": "contenido de 0 bytes",
+      "input": {
+        "content_len": 0
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 256
+      }
+    },
+    {
+      "name": "contenido de 1 bytes",
+      "input": {
+        "content_len": 1
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 256
+      }
+    },
+    {
+      "name": "contenido de 5 bytes",
+      "input": {
+        "content_len": 5
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 256
+      }
+    },
+    {
+      "name": "contenido de 255 bytes",
+      "input": {
+        "content_len": 255
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 256
+      }
+    },
+    {
+      "name": "contenido de 256 bytes",
+      "input": {
+        "content_len": 256
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 272
+      }
+    },
+    {
+      "name": "contenido de 257 bytes",
+      "input": {
+        "content_len": 257
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 272
+      }
+    },
+    {
+      "name": "contenido de 1000 bytes",
+      "input": {
+        "content_len": 1000
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 1024
+      }
+    },
+    {
+      "name": "contenido de 4096 bytes",
+      "input": {
+        "content_len": 4096
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 4352
+      }
+    },
+    {
+      "name": "contenido de 59391 bytes",
+      "input": {
+        "content_len": 59391
+      },
+      "output": {
+        "fits_inline": true,
+        "padded_size": 59392
+      }
+    },
+    {
+      "name": "contenido de 59392 bytes",
+      "input": {
+        "content_len": 59392
+      },
+      "output": {
+        "fits_inline": false,
+        "padded_size": 61440
+      }
+    },
+    {
+      "name": "contenido de 1048576 bytes",
+      "input": {
+        "content_len": 1048576
+      },
+      "output": {
+        "fits_inline": false,
+        "padded_size": 1081344
+      }
+    },
+    {
+      "name": "contenido de 10485760 bytes",
+      "input": {
+        "content_len": 10485760
+      },
+      "output": {
+        "fits_inline": false,
+        "padded_size": 10747904
+      }
+    },
+    {
+      "name": "relleno de \"hola\"",
+      "input": {
+        "content_hex": "686f6c61"
+      },
+      "output": {
+        "padded_hex": "686f6c61800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "name": "cubeta 256",
+      "input": {
+        "padded_size": 256
+      },
+      "output": {
+        "valid": true
+      }
+    },
+    {
+      "name": "cubeta 272",
+      "input": {
+        "padded_size": 272
+      },
+      "output": {
+        "valid": true
+      }
+    },
+    {
+      "name": "cubeta 1024",
+      "input": {
+        "padded_size": 1024
+      },
+      "output": {
+        "valid": true
+      }
+    },
+    {
+      "name": "cubeta 59392",
+      "input": {
+        "padded_size": 59392
+      },
+      "output": {
+        "valid": true
+      }
+    },
+    {
+      "name": "cubeta 10747904",
+      "input": {
+        "padded_size": 10747904
+      },
+      "output": {
+        "valid": true
+      }
+    },
+    {
+      "name": "cubeta 255",
+      "input": {
+        "padded_size": 255
+      },
+      "output": {
+        "valid": false
+      }
+    },
+    {
+      "name": "cubeta 300",
+      "input": {
+        "padded_size": 300
+      },
+      "output": {
+        "valid": false
+      }
+    },
+    {
+      "name": "cubeta 1008",
+      "input": {
+        "padded_size": 1008
+      },
+      "output": {
+        "valid": false
+      }
+    },
+    {
+      "name": "cubeta 16777216",
+      "input": {
+        "padded_size": 16777216
+      },
+      "output": {
+        "valid": true
+      }
+    }
+  ]
+}

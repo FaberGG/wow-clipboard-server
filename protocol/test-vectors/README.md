@@ -36,11 +36,14 @@ Reglas:
 | --- | --- | --- |
 | `cbor-messages.json` | 15 mensajes WebSocket válidos y 15 frames que deben rechazarse | `internal/protocol` (Go) |
 | `envelope-aad.json` | AAD del payload para un clip de texto y uno de imagen | `internal/protocol` (Go) |
+| `padding.json` | Cubetas de padding por tamaño, un relleno de ejemplo y cubetas válidas y no válidas | `internal/protocol` (Go) |
+| `pairing.json` | Fragmento y URL del QR de emparejamiento, código de verificación y fragmentos no válidos | `internal/protocol` (Go) |
 | `argon2id.json`, `wrap-key.json`, `clip-envelope.json`, `secretstream.json` | Operaciones criptográficas | Pendiente: librería de cripto de la web |
 
 Los vectores de CBOR se han contrastado con una implementación independiente
 (`cbor2` de Python, modo canónico): decodifica cada frame al mismo mensaje y lo
-recodifica en los mismos bytes.
+recodifica en los mismos bytes. Los de padding y emparejamiento se han contrastado con
+una reimplementación en Python (`hashlib.blake2b` para el código de verificación).
 
 Para regenerarlos tras un cambio del protocolo (revisar el diff antes del commit):
 
